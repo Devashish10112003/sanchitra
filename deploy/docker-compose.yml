@@ -1,6 +1,6 @@
 # ~/homelab/projects/sanchitra/  (this file + .env)
-# Needs the shared network once:  docker network create homelab
-# Cloudflare Tunnel target:       http://sanchitra-frontend:80
+# cloudflared runs with host networking, so it reaches this app on the loopback port.
+# Cloudflare Tunnel target:  http://localhost:8081
 
 services:
   frontend:
@@ -9,10 +9,11 @@ services:
     depends_on:
       - http
       - ws
+    ports:
+      - "127.0.0.1:8081:80"
     restart: unless-stopped
     networks:
       - sanchitra-net
-      - homelab
 
   http:
     image: devashish2003/sanchitra-http:latest
@@ -35,5 +36,3 @@ services:
 networks:
   sanchitra-net:
     driver: bridge
-  homelab:
-    external: true
