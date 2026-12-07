@@ -1,4 +1,6 @@
-const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
+// Production is served same-origin behind a reverse proxy (/api -> http), so the
+// default is a relative URL. VITE_API_URL overrides it (e.g. for local dev).
+const API_URL = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? "http://localhost:3000" : "");
 
 export class ApiError extends Error {
   status: number;

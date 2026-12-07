@@ -8,28 +8,50 @@ type PubSubEnvelope = {
     excludeSocketId?: string;
 };
 
+/**
+ * Room fan-out. If REDIS_URL is set, messages go through Redis Pub/Sub so
+ * multiple WS processes can share rooms. If it is unset, messages are
+ * broadcast in-process (single WS instance only: running several replicas
+ * without Redis would split rooms between them).
+ */
 export class PubSubManager {
     private static instance: PubSubManager;
-    private readonly redisSubClient: RedisClientType;
-    private readonly redisPubClient: RedisClientType;
+    private readonly redisSubClient: RedisClientType | null;
+    private readonly redisPubClient: RedisClientType | null;
     private readonly subscriptions: Map<string, Set<WebSocket>>;
     private readonly channelHandlers: Map<string, (message: string) => void>;
     private readonly connectPromise: Promise<void>;
 
     private constructor() {
         const redisUrl = process.env.REDIS_URL;
-        this.redisSubClient = redisUrl ? createClient({ url: redisUrl }) : createClient();
-        this.redisPubClient = redisUrl ? createClient({ url: redisUrl }) : createClient();
         this.subscriptions = new Map();
         this.channelHandlers = new Map();
-        this.connectPromise = this.connect();
+
+        if (redisUrl) {
+            this.redisSubClient = createClient({ url: redisUrl });
+            this.redisPubClient = createClient({ url: redisUrl });
+            for (const client of [this.redisSubClient, this.redisPubClient]) {
+                client.on("error", (error) => {
+                    console.error("[ws] Redis error", error);
+                });
+            }
+            this.connectPromise = this.connect();
+        } else {
+            this.redisSubClient = null;
+            this.redisPubClient = null;
+            this.connectPromise = Promise.resolve();
+            console.log("[ws] Redis disabled; using local Pub/Sub (single instance only)");
+        }
     }
 
     private async connect() {
+        if (!this.redisSubClient || !this.redisPubClient) return;
+
         await Promise.all([
             this.redisSubClient.connect(),
             this.redisPubClient.connect(),
         ]);
+        console.log("[ws] Redis Pub/Sub connected");
     }
 
     public static getInstance(): PubSubManager {
@@ -47,7 +69,7 @@ export class PubSubManager {
         }
         this.subscriptions.get(roomId)?.add(socket);
 
-        if (this.subscriptions.get(roomId)?.size === 1) {
+        if (this.redisSubClient && this.subscriptions.get(roomId)?.size === 1) {
             const handler = (message: string) => {
                 this.handleMessage(roomId, message);
             };
@@ -61,19 +83,28 @@ export class PubSubManager {
         sockets?.delete(socket);
 
         if (sockets && sockets.size === 0) {
-            const handler = this.channelHandlers.get(roomId);
-            if (handler) {
-                await this.redisSubClient.unsubscribe(roomId, handler);
-                this.channelHandlers.delete(roomId);
-            }
+            // Clear local state before awaiting so a concurrent re-join
+            // starts from a clean slate instead of racing this cleanup.
             this.subscriptions.delete(roomId);
+            const handler = this.channelHandlers.get(roomId);
+            this.channelHandlers.delete(roomId);
+
+            if (this.redisSubClient && handler) {
+                await this.redisSubClient.unsubscribe(roomId, handler);
+            }
         }
     }
 
     public async publishToRoom(roomId: string, message: string, excludeSocketId?: string) {
         await this.connectPromise;
         const envelope: PubSubEnvelope = { message, excludeSocketId };
-        await this.redisPubClient.publish(roomId, JSON.stringify(envelope));
+        const payload = JSON.stringify(envelope);
+
+        if (this.redisPubClient) {
+            await this.redisPubClient.publish(roomId, payload);
+        } else {
+            this.handleMessage(roomId, payload);
+        }
     }
 
     public handleMessage(roomId: string, rawMessage: string) {
@@ -105,6 +136,8 @@ export class PubSubManager {
     }
 
     public async disconnect() {
+        if (!this.redisSubClient || !this.redisPubClient) return;
+
         await Promise.all([
             this.redisSubClient.quit(),
             this.redisPubClient.quit(),

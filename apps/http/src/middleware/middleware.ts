@@ -1,4 +1,5 @@
 import jwt from "jsonwebtoken";
+import { AUTH_COOKIE_NAME } from "../utils/cookie";
 import { ENV_VARS } from "../config/envVars";
 import { Request, Response, NextFunction } from "express";
 
@@ -16,7 +17,7 @@ declare global {
 
 export async function middleware(req: Request, res: Response, next: NextFunction) {
     try {
-        const token = req.cookies["jwt-sanchitra"];
+        const token = req.cookies[AUTH_COOKIE_NAME];
         if (!token) {
             res.status(401).json({ success: false, message: "Unauthorized user" });
             return;

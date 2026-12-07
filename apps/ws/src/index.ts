@@ -7,7 +7,21 @@ import { attachUser, disconnectPubSub, registerConnection } from "./state/connec
 const port = Number(process.env.WS_PORT ?? 8080);
 const wss = new WebSocketServer({ port });
 
+// Browsers always send Origin on the handshake. Only accept our own frontend(s);
+// requests with no Origin (non-browser clients) still need a valid JWT cookie.
+const allowedOrigins = (process.env.FRONTEND_URL ?? "http://localhost:5173")
+    .split(",")
+    .map((origin) => origin.trim().replace(/\/$/, ""))
+    .filter(Boolean);
+
 wss.on("connection", (socket, request) => {
+    const origin = request.headers.origin;
+    if (origin && !allowedOrigins.includes(origin)) {
+        console.warn(`[ws] rejected connection from origin ${origin}`);
+        socket.close(4003, "Forbidden origin");
+        return;
+    }
+
     const userId = authenticateRequest(request);
     if (!userId) {
         socket.close(4001, "Unauthorized");

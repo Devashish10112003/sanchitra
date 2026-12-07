@@ -1,0 +1,23 @@
+
+node_modules
+**/node_modules
+
+**/dist
+**/.next
+**/build
+
+.git
+.github
+
+**/.env
+**/.env.*
+!.env.example
+
+.turbo
+.DS_Store
+npm-debug.log*
+pnpm-debug.log*
+
+**/*.tsbuildinfo
+# Stale incremental build state would make tsc skip emitting dist
+**/*.tsbuildinfo

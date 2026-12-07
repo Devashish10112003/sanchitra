@@ -3,6 +3,7 @@ import prisma from "@repo/db/client";
 import { loginSchema, signupSchema } from "@repo/schemas/types";
 import bcrypt from "bcrypt";
 import { generateTokenAnsSetCookie } from "../utils/generateToken";
+import { AUTH_COOKIE_NAME, getAuthCookieOptions } from "../utils/cookie";
 
 export async function login(req: Request, res: Response) {
     try {
@@ -87,7 +88,7 @@ export async function signup(req: Request, res: Response) {
 
 export async function logout(req: Request, res: Response) {
     try {
-        res.clearCookie("jwt-sanchitra");
+        res.clearCookie(AUTH_COOKIE_NAME, getAuthCookieOptions());
         res.status(200).json({ succsss: true, message: "Logged out successfully" });
     }
     catch (error) {

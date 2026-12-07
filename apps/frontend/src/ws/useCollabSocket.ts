@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import type { ClientWSMessage, DrawingElementSchema, ServerWSMessage } from "@repo/schemas/types";
 
-const WS_URL = import.meta.env.VITE_WS_URL ?? "ws://localhost:8080";
+// Production: same-origin /ws behind the reverse proxy, wss when the page is https.
+// VITE_WS_URL overrides it (e.g. for local dev).
+const WS_URL =
+  import.meta.env.VITE_WS_URL ??
+  (import.meta.env.DEV
+    ? "ws://localhost:8080"
+    : `${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.host}/ws`);
 const RECONNECT_DELAY_MS = 2000;
 
 type CollabHandlers = {
