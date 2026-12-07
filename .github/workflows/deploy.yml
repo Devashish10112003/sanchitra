@@ -64,7 +64,8 @@ jobs:
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
-          umask 077
+          # Default perms on purpose: scp-action runs in a container as another user and
+          # must be able to read this file. It is locked down (chmod 600) on the server.
           printf 'FRONTEND_URL=%s\nJWT_SECRET=%s\nDATABASE_URL=%s\n' \
             "$FRONTEND_URL" "$JWT_SECRET" "$DATABASE_URL" > deploy/.env
 
