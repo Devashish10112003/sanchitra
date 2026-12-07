@@ -1,0 +1,39 @@
+# ~/homelab/projects/sanchitra/  (this file + .env)
+# Needs the shared network once:  docker network create homelab
+# Cloudflare Tunnel target:       http://sanchitra-frontend:80
+
+services:
+  frontend:
+    image: devashish2003/sanchitra-frontend:latest
+    container_name: sanchitra-frontend
+    depends_on:
+      - http
+      - ws
+    restart: unless-stopped
+    networks:
+      - sanchitra-net
+      - homelab
+
+  http:
+    image: devashish2003/sanchitra-http:latest
+    container_name: sanchitra-http
+    env_file:
+      - .env
+    restart: unless-stopped
+    networks:
+      - sanchitra-net
+
+  ws:
+    image: devashish2003/sanchitra-ws:latest
+    container_name: sanchitra-ws
+    env_file:
+      - .env
+    restart: unless-stopped
+    networks:
+      - sanchitra-net
+
+networks:
+  sanchitra-net:
+    driver: bridge
+  homelab:
+    external: true
